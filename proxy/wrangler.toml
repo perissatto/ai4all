@@ -1,0 +1,14 @@
+name = "chat-ia-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Troque pela URL onde o chat será publicado (GitHub Pages)
+ALLOWED_ORIGINS = "https://perissatto.github.io"
+# Opcional: restringe modelos e teto de tokens (controle de custo)
+# ALLOWED_MODELS = "claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5"
+# MAX_TOKENS_CAP = "8192"
+
+# Segredos (NÃO coloque aqui). Cadastre com:
+#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put ACCESS_CODE

@@ -1,1 +1,90 @@
-# ai4all
+# Assistente IA — chat interno com a API do Claude
+
+Interface de chat no estilo do Claude, 100% estática (HTML + CSS + JS), para disponibilizar aos funcionários via **GitHub Pages**.
+
+## Funcionalidades
+
+- Seletor de modelo (Opus, Sonnet, Haiku) com "Mais modelos" carregados da API
+- Respostas em **streaming**, com Markdown, tabelas e blocos de código com destaque e botão Copiar
+- Histórico de conversas na barra lateral (salvo no navegador de cada usuário)
+- Anexos: imagens, PDF e arquivos de texto (botão +, colar ou arrastar e soltar)
+- Parar geração, gerar novamente, copiar resposta
+- Instruções personalizadas por usuário, tema claro/escuro automático e layout responsivo (celular)
+- Exportar e apagar conversas
+
+## Estrutura
+
+```
+index.html      → página
+styles.css      → visual
+app.js          → lógica (streaming, histórico, anexos)
+config.js       → ⚙️ CONFIGURAÇÃO (nome, cor, modelos, prompt de sistema, modo de autenticação)
+proxy/          → Cloudflare Worker opcional que guarda a chave da API
+```
+
+## ⚠️ Segurança da chave da API — leia antes de publicar
+
+**Nunca** coloque a chave `sk-ant-...` em `config.js` ou em qualquer arquivo do repositório. O GitHub Pages é público, e a Anthropic revoga automaticamente chaves encontradas no GitHub.
+
+Há dois modos (em `config.js` → `authMode`):
+
+| Modo | Como funciona | Quando usar |
+|---|---|---|
+| `"proxy"` **(recomendado)** | A chave fica como segredo num Cloudflare Worker (`/proxy`). O funcionário só vê o chat. | Distribuir para funcionários |
+| `"user"` | Cada usuário cola um token nas Configurações; fica só no navegador dele. | Testes ou usuários com chave própria |
+
+> No modo `user`, quem tem o token consegue usá-lo fora do chat. Não distribua a chave da empresa assim.
+
+## Publicar no GitHub Pages
+
+1. Crie um repositório (ex.: `chat-ia`) e envie estes arquivos:
+   ```bash
+   git init && git add . && git commit -m "Chat IA"
+   git branch -M main
+   git remote add origin https://github.com/perissatto/ai4all.git
+   git push -u origin main
+   ```
+2. No GitHub: **Settings → Pages → Source: Deploy from a branch → `main` / `(root)`** → Save.
+3. Em ~1 minuto o chat estará em `https://perissatto.github.io/ai4all/`.
+
+> Repositório privado com Pages exige plano pago do GitHub (Pro/Team/Enterprise). O conteúdo do site continua acessível a quem tiver o link — por isso a proteção real fica no proxy.
+
+## Publicar o proxy (Cloudflare Workers — plano gratuito atende)
+
+```bash
+cd proxy
+npm install -g wrangler        # ou use npx
+wrangler login
+# edite ALLOWED_ORIGINS em wrangler.toml com a URL do seu GitHub Pages
+wrangler secret put ANTHROPIC_API_KEY   # cole a chave sk-ant-...
+wrangler secret put ACCESS_CODE         # opcional: código para os funcionários
+wrangler deploy
+```
+
+Depois, em `config.js`:
+
+```js
+authMode: "proxy",
+apiUrl: "https://chat-ia-proxy.SEU-SUBDOMINIO.workers.dev",
+```
+
+O proxy também permite limitar modelos (`ALLOWED_MODELS`) e o teto de tokens (`MAX_TOKENS_CAP`) para controlar custo.
+
+### Login corporativo (recomendado)
+
+O código de acesso é compartilhado. Para exigir login com a conta da empresa (Microsoft Entra ID / M365), coloque o Worker (e, se quiser, o próprio site via domínio próprio na Cloudflare) atrás do **Cloudflare Access (Zero Trust)**, que é gratuito até 50 usuários. Assim só funcionários autenticados conseguem chamar a API.
+
+## Personalização (`config.js`)
+
+- `appName`, `accentColor`, `disclaimer` — identidade visual
+- `models`, `defaultModel` — modelos principais do seletor
+- `fetchModelsFromApi` — `false` trava a lista apenas nos modelos do config
+- `systemPrompt` — instrução padrão aplicada a todas as conversas (tom, idioma, regras da empresa)
+- `maxTokens` — tamanho máximo das respostas
+
+## Observações
+
+- O histórico fica no `localStorage` de cada navegador; não há banco de dados. Imagens e PDFs anexados não são salvos no histórico (só o nome), para não estourar o armazenamento.
+- No celular, Enter quebra linha; use o botão de enviar. No computador, Enter envia e Shift+Enter quebra linha.
+- Atalho: `Ctrl/Cmd + Shift + O` abre uma nova conversa.
+- Uso da API é cobrado por token na conta da Anthropic — acompanhe em console.anthropic.com e defina limites de gasto.
