@@ -4,6 +4,7 @@ Interface de chat no estilo do Claude, 100% estática (HTML + CSS + JS), para di
 
 ## Funcionalidades
 
+- **Assistentes pré-configurados** (`assistants.js`): prompt, modelo (opcionalmente travado), mensagem de boas-vindas e sugestões de perguntas
 - Seletor de modelo (Opus, Sonnet, Haiku) com "Mais modelos" carregados da API
 - Respostas em **streaming**, com Markdown, tabelas e blocos de código com destaque e botão Copiar
 - Histórico de conversas na barra lateral (salvo no navegador de cada usuário)
@@ -19,6 +20,7 @@ Interface de chat no estilo do Claude, 100% estática (HTML + CSS + JS), para di
 index.html      → página
 styles.css      → visual
 app.js          → lógica (streaming, histórico, anexos)
+assistants.js   → 🤖 ASSISTENTES pré-configurados
 config.js       → ⚙️ CONFIGURAÇÃO (nome, cor, modelos, prompt de sistema, modo de autenticação)
 proxy/          → Cloudflare Worker opcional que guarda a chave da API
 ```
@@ -74,6 +76,29 @@ O proxy também permite limitar modelos (`ALLOWED_MODELS`) e o teto de tokens (`
 ### Login corporativo (recomendado)
 
 O código de acesso é compartilhado. Para exigir login com a conta da empresa (Microsoft Entra ID / M365), coloque o Worker (e, se quiser, o próprio site via domínio próprio na Cloudflare) atrás do **Cloudflare Access (Zero Trust)**, que é gratuito até 50 usuários. Assim só funcionários autenticados conseguem chamar a API.
+
+## Assistentes (`assistants.js`)
+
+Cada assistente aparece na barra lateral e em cards na tela inicial. Ao clicar, o usuário já recebe a mensagem de boas-vindas e conversa dentro do contexto definido.
+
+```js
+{
+  id: "suporte-n1",                 // único; não mude depois de publicar
+  name: "Suporte Técnico N1",
+  icon: "🛠️",
+  description: "Ajuda a diagnosticar problemas comuns de TI",
+  model: "claude-haiku-5-5",
+  lockModel: true,                  // usuário não troca o modelo
+  maxTokens: 4096,                  // opcional
+  systemPrompt: `Você é um atendente de suporte N1...`,
+  welcome: `Oi, {nome}! Qual problema você está enfrentando?`,  // {nome} = primeiro nome do usuário
+  starters: ["O Teams não abre", "Não consigo imprimir"]        // opcional
+}
+```
+
+O prompt de cada assistente é somado ao `systemPrompt` geral do `config.js` e às instruções pessoais do usuário. O modelo também recebe a mensagem de boas-vindas como contexto, para continuar a conversa a partir dela. Um assistente aberto e não usado não fica no histórico.
+
+Para criar, alterar ou remover assistentes, edite `assistants.js` e faça commit — o site atualiza sozinho.
 
 ## Personalização (`config.js`)
 

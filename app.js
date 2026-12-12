@@ -63,6 +63,8 @@
   let conversations = store.get('conversations', []);
   let currentId = null;
   let selectedModel = store.get('model', CFG.defaultModel || (models[0] && models[0].id) || '');
+  const ASSISTANTS = (Array.isArray(window.APP_ASSISTANTS) ? window.APP_ASSISTANTS : [])
+    .filter((a) => a && a.id && a.name);
   let pending = [];          // anexos aguardando envio
   let controller = null;     // AbortController da geração em andamento
 
@@ -146,7 +148,7 @@
   }
 
   function saveConversations() {
-    let list = conversations.map(slimConversation);
+    let list = conversations.filter(hasUserMessage).map(slimConversation);
     while (!store.set('conversations', list) && list.length > 1) {
       list = list.slice(0, -1); // remove as mais antigas até caber
     }
@@ -154,6 +156,45 @@
 
   // ---------------- Conversas ----------------
   const current = () => conversations.find((c) => c.id === currentId) || null;
+  const hasUserMessage = (c) => c.messages.some((m) => m.role === 'user');
+  const assistantOf = (c) => (c && c.assistantId ? ASSISTANTS.find((a) => a.id === c.assistantId) || null : null);
+  const currentAssistant = () => assistantOf(current());
+
+  // remove conversas de assistente que o usuário abriu mas não usou
+  function dropDrafts(keepId) {
+    conversations = conversations.filter((c) => c.id === keepId || hasUserMessage(c));
+  }
+
+  function firstName() {
+    return (settings.name || '').trim().split(/\s+/)[0] || '';
+  }
+
+  // troca {nome} pelo primeiro nome; sem nome, remove também a vírgula antes ("Olá, {nome}!" -> "Olá!")
+  function personalize(text) {
+    const n = firstName();
+    return String(text || '').replace(/(,\s*)?\{nome\}/g, (m, comma) => (n ? (comma || '') + n : ''));
+  }
+
+  function startAssistant(id) {
+    const a = ASSISTANTS.find((x) => x.id === id);
+    if (!a) return;
+    if (controller) controller.abort();
+    const model = a.model || selectedModel;
+    const c = {
+      id: uid(), title: a.name, assistantId: a.id, model,
+      messages: a.welcome ? [{ role: 'assistant', content: personalize(a.welcome), model, welcome: true }] : [],
+      createdAt: Date.now(), updatedAt: Date.now()
+    };
+    dropDrafts(null);
+    conversations.unshift(c);
+    currentId = c.id;
+    pending = [];
+    renderAttachments();
+    setModel(model, false);
+    renderAll();
+    closeSidebarMobile();
+    el.input.focus();
+  }
 
   function newConversation() {
     const c = { id: uid(), title: 'Nova conversa', model: selectedModel, messages: [], createdAt: Date.now(), updatedAt: Date.now() };
@@ -164,9 +205,10 @@
 
   function openConversation(id) {
     if (controller) controller.abort();
+    dropDrafts(id);
     currentId = id;
     const c = current();
-    if (c && c.model && models.some((m) => m.id === c.model)) setModel(c.model, false);
+    if (c && c.model && (models.some((m) => m.id === c.model) || assistantOf(c))) setModel(c.model, false);
     renderAll();
     closeSidebarMobile();
     el.input.focus();
@@ -174,7 +216,10 @@
 
   function startNew() {
     if (controller) controller.abort();
+    dropDrafts(null);
     currentId = null;
+    const pref = store.get('model', CFG.defaultModel);
+    if (pref && pref !== selectedModel && models.some((m) => m.id === pref)) setModel(pref, false);
     pending = [];
     renderAttachments();
     renderAll();
@@ -206,7 +251,7 @@
   }
 
   function renderConvList() {
-    const list = [...conversations].sort((a, b) => b.updatedAt - a.updatedAt);
+    const list = conversations.filter(hasUserMessage).sort((a, b) => b.updatedAt - a.updatedAt);
     el.convList.innerHTML = '';
     if (!list.length) {
       el.convList.innerHTML = '<div class="conv-empty">Suas conversas aparecerão aqui.</div>';
@@ -215,7 +260,8 @@
     for (const c of list) {
       const item = document.createElement('div');
       item.className = 'conv-item' + (c.id === currentId ? ' active' : '');
-      item.innerHTML = `<span class="t" title="${esc(c.title)}">${esc(c.title)}</span><button class="del" title="Apagar" aria-label="Apagar conversa">${ICON.trash}</button>`;
+      const ca = assistantOf(c);
+      item.innerHTML = `${ca ? `<span class="ci" title="${esc(ca.name)}">${esc(ca.icon || '🤖')}</span>` : ''}<span class="t" title="${esc(c.title)}">${esc(c.title)}</span><button class="del" title="Apagar" aria-label="Apagar conversa">${ICON.trash}</button>`;
       item.addEventListener('click', () => openConversation(c.id));
       item.querySelector('.del').addEventListener('click', (ev) => { ev.stopPropagation(); deleteConversation(c.id); });
       el.convList.appendChild(item);
@@ -290,7 +336,7 @@
         cp.addEventListener('click', () => copyText(m.content, cp));
         act.appendChild(cp);
       }
-      if (isLast) {
+      if (isLast && !m.welcome) {
         const rt = document.createElement('button');
         rt.title = 'Gerar novamente'; rt.innerHTML = ICON.retry;
         rt.addEventListener('click', regenerate);
@@ -298,7 +344,8 @@
       }
       const tag = document.createElement('span');
       tag.className = 'model-tag';
-      tag.textContent = modelLabel(m.model);
+      const ma = assistantOf(conv);
+      tag.textContent = ma ? `${ma.name} · ${modelLabel(m.model)}` : modelLabel(m.model);
       act.appendChild(tag);
       wrap.appendChild(act);
     }
@@ -310,6 +357,63 @@
     el.messages.innerHTML = '';
     if (!c) return;
     c.messages.forEach((m, i) => el.messages.appendChild(renderMessage(m, i, c)));
+    const a = assistantOf(c);
+    if (a && Array.isArray(a.starters) && a.starters.length && !hasUserMessage(c)) {
+      const box = document.createElement('div');
+      box.className = 'starters';
+      a.starters.forEach((txt) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = txt;
+        b.addEventListener('click', () => { el.input.value = txt; autosize(); send(); });
+        box.appendChild(b);
+      });
+      el.messages.appendChild(box);
+    }
+  }
+
+  function renderAssistants() {
+    const has = ASSISTANTS.length > 0;
+    $('asstLabel').hidden = !has;
+    const list = $('asstList');
+    const cards = $('asstCards');
+    list.innerHTML = '';
+    cards.innerHTML = '';
+    if (!has) return;
+    const c = current();
+    const activeId = c && !hasUserMessage(c) ? c.assistantId : null;
+    ASSISTANTS.forEach((a) => {
+      const it = document.createElement('button');
+      it.type = 'button';
+      it.className = 'asst-item' + (a.id === activeId ? ' active' : '');
+      it.title = a.description || a.name;
+      it.innerHTML = `<span class="ci">${esc(a.icon || '🤖')}</span><span class="t">${esc(a.name)}</span>`;
+      it.addEventListener('click', () => startAssistant(a.id));
+      list.appendChild(it);
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'asst-card';
+      card.innerHTML = `<span class="ac-icon">${esc(a.icon || '🤖')}</span><span class="ac-txt"><span class="ac-name">${esc(a.name)}</span>${a.description ? `<span class="ac-desc">${esc(a.description)}</span>` : ''}</span>`;
+      card.addEventListener('click', () => startAssistant(a.id));
+      cards.appendChild(card);
+    });
+  }
+
+  // trava/destrava o seletor de modelo e mostra o assistente no topo
+  function applyAssistantContext() {
+    const c = current();
+    const a = assistantOf(c);
+    const locked = !!(a && a.lockModel);
+    el.modelBtn.disabled = locked;
+    el.modelBtn.classList.toggle('locked', locked);
+    el.modelBtn.title = locked ? 'Modelo definido por este assistente' : 'Escolher modelo';
+    if (locked) toggleModelMenu(false);
+    el.input.placeholder = a ? `Mensagem para ${a.name}…` : 'Como posso ajudar você hoje?';
+    if (a) {
+      el.convTitle.innerHTML = `<span class="asst-badge">${esc(a.icon || '🤖')} ${esc(a.name)}</span>` +
+        (hasUserMessage(c) && c.title !== a.name ? ` <span class="ct-sub">${esc(c.title)}</span>` : '');
+    }
   }
 
   function renderAll() {
@@ -320,7 +424,9 @@
     el.greeting.textContent = greetingText();
     document.title = empty ? CFG.appName : `${c.title} — ${CFG.appName}`;
     renderConvList();
+    renderAssistants();
     renderMessages();
+    applyAssistantContext();
     renderUser();
     updateSendState();
     if (!empty) scrollToBottom(true);
@@ -373,7 +479,11 @@
     }
     el.modelMenu.innerHTML = html || '<div class="conv-empty">Nenhum modelo configurado.</div>';
     el.modelMenu.querySelectorAll('.model-opt').forEach((b) =>
-      b.addEventListener('click', () => { setModel(b.dataset.id); toggleModelMenu(false); el.input.focus(); }));
+      b.addEventListener('click', () => {
+        setModel(b.dataset.id, !currentAssistant());
+        const c = current(); if (c) c.model = b.dataset.id;
+        toggleModelMenu(false); el.input.focus();
+      }));
     const more = $('mmMore');
     if (more) more.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -518,10 +628,17 @@
   }
 
   async function streamInto(conv, asst, bodyEl) {
-    const system = [CFG.systemPrompt, settings.customInstructions].map((s) => (s || '').trim()).filter(Boolean).join('\n\n');
+    const a = assistantOf(conv);
+    const welcome = conv.messages.find((m) => m.welcome);
+    const system = [
+      CFG.systemPrompt,
+      a && a.systemPrompt,
+      welcome && `Você iniciou esta conversa enviando ao usuário a mensagem de boas-vindas abaixo. Continue a partir dela, sem repetir a saudação.\n<boas_vindas>\n${welcome.content}\n</boas_vindas>`,
+      settings.customInstructions && `Instruções pessoais do usuário:\n${settings.customInstructions}`
+    ].map((s) => (s || '').trim()).filter(Boolean).join('\n\n');
     const payload = {
       model: asst.model,
-      max_tokens: Math.max(256, Number(settings.maxTokens) || CFG.maxTokens),
+      max_tokens: Math.max(256, Number((a && a.maxTokens) || settings.maxTokens) || CFG.maxTokens),
       messages: buildApiMessages(conv.messages.slice(0, -1)),
       stream: true
     };
@@ -627,7 +744,7 @@
     if (!conv) conv = newConversation();
     const atts = pending;
     conv.messages.push({ role: 'user', content: text, attachments: atts });
-    if (conv.messages.length === 1) conv.title = makeTitle(text, atts);
+    if (conv.messages.filter((m) => m.role === 'user').length === 1) conv.title = makeTitle(text, atts);
     conv.updatedAt = Date.now();
     pending = [];
     el.input.value = '';

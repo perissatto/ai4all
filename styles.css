@@ -81,7 +81,51 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .new-chat:hover { background: var(--hover); }
 
 .sb-label { padding: 12px 20px 6px; font-size: 12px; color: var(--muted); font-weight: 500; }
-.conv-list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.sb-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+.conv-list { padding: 0 8px 8px; }
+.asst-list { padding: 0 8px 4px; display: flex; flex-direction: column; }
+.asst-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  border: 0; background: none; padding: 7px 12px; border-radius: 8px; font-size: 14px;
+}
+.asst-item:hover { background: var(--hover); }
+.asst-item.active { background: var(--hover); font-weight: 500; }
+.asst-item .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ci { flex: 0 0 auto; font-size: 15px; line-height: 1; }
+.conv-item .ci { font-size: 13px; margin-right: 2px; }
+
+/* cards de assistentes na tela inicial */
+.asst-cards { display: none; }
+.main.empty .asst-cards {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px;
+  max-width: calc(var(--content-w) - 16px); margin: 18px auto 0;
+}
+.asst-card {
+  display: flex; align-items: flex-start; gap: 10px; text-align: left;
+  border: 1px solid var(--border); background: transparent; border-radius: 14px; padding: 12px 14px;
+  transition: background .15s, border-color .15s;
+}
+.asst-card:hover { background: var(--surface); border-color: var(--border-strong); }
+.ac-icon { font-size: 20px; line-height: 1.2; }
+.ac-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ac-name { font-weight: 500; font-size: 14px; }
+.ac-desc { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+
+/* sugestões após as boas-vindas */
+.starters { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 22px; }
+.starters button {
+  border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
+  padding: 7px 14px; font-size: 13.5px; color: var(--text);
+}
+.starters button:hover { border-color: var(--accent); color: var(--accent); }
+
+/* contexto do assistente no topo e seletor travado */
+.asst-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--hover); font-weight: 500; }
+.ct-sub { color: var(--muted); font-weight: 400; }
+.model-btn.locked { cursor: default; opacity: .75; }
+.model-btn.locked:hover { background: none; color: var(--muted); }
+.model-btn.locked svg { display: none; }
+.model-btn.locked::after { content: "🔒"; font-size: 11px; margin-left: 2px; }
 .conv-item {
   display: flex; align-items: center; gap: 4px;
   padding: 7px 8px 7px 12px; border-radius: 8px; cursor: pointer; font-size: 14px;
