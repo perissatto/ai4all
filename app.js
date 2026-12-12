@@ -63,7 +63,10 @@
   let conversations = store.get('conversations', []);
   let currentId = null;
   let selectedModel = store.get('model', CFG.defaultModel || (models[0] && models[0].id) || '');
-  const ASSISTANTS = (Array.isArray(window.APP_ASSISTANTS) ? window.APP_ASSISTANTS : [])
+  const params = new URLSearchParams(location.search);
+  const draftAssistants = store.get('assistantsDraft', null);
+  const PREVIEW = params.has('preview') && Array.isArray(draftAssistants);
+  const ASSISTANTS = ((PREVIEW ? draftAssistants : window.APP_ASSISTANTS) || [])
     .filter((a) => a && a.id && a.name);
   let pending = [];          // anexos aguardando envio
   let controller = null;     // AbortController da geração em andamento
@@ -990,6 +993,14 @@
   // ---------------- Inicialização ----------------
   function init() {
     if (CFG.accentColor) document.documentElement.style.setProperty('--accent', CFG.accentColor);
+    if (PREVIEW) {
+      const bar = document.createElement('div');
+      bar.className = 'preview-bar';
+      bar.innerHTML = 'Modo de teste: usando o rascunho do painel Admin (não publicado). <a href="admin.html">Voltar ao Admin</a> · <a href="index.html">Sair do teste</a>';
+      document.body.prepend(bar);
+      document.body.classList.add('has-preview-bar');
+    }
+    $('adminTab').hidden = !store.get('isAdmin', false);
     $('appName').textContent = CFG.appName;
     $('disclaimer').textContent = CFG.disclaimer || '';
     if (store.get('sbCollapsed', false) && !isMobile()) el.app.classList.add('sb-collapsed');
@@ -999,6 +1010,8 @@
     loadModels();
     if (CFG.authMode === 'user' && !settings.token) setTimeout(() => openSettings('Bem-vindo! Cada usuário usa o próprio token da API. Informe o seu para começar.', 'token'), 300);
     else el.input.focus();
+    const wanted = params.get('assistente');
+    if (wanted && ASSISTANTS.some((a) => a.id === wanted)) startAssistant(wanted);
     // atualiza a saudação a cada 10 min
     setInterval(() => { el.greeting.textContent = greetingText(); }, 600000);
   }

@@ -20,7 +20,8 @@ Interface de chat no estilo do Claude, 100% estática (HTML + CSS + JS), para di
 index.html      → página
 styles.css      → visual
 app.js          → lógica (streaming, histórico, anexos)
-assistants.js   → 🤖 ASSISTENTES pré-configurados
+assistants.js   → 🤖 ASSISTENTES pré-configurados (gerado pelo painel Admin)
+admin.html/js/css → 🛡️ PAINEL ADMIN para criar e publicar assistentes
 config.js       → ⚙️ CONFIGURAÇÃO (nome, cor, modelos, prompt de sistema, modo de autenticação)
 proxy/          → Cloudflare Worker opcional que guarda a chave da API
 ```
@@ -98,7 +99,18 @@ Cada assistente aparece na barra lateral e em cards na tela inicial. Ao clicar, 
 
 O prompt de cada assistente é somado ao `systemPrompt` geral do `config.js` e às instruções pessoais do usuário. O modelo também recebe a mensagem de boas-vindas como contexto, para continuar a conversa a partir dela. Um assistente aberto e não usado não fica no histórico.
 
-Para criar, alterar ou remover assistentes, edite `assistants.js` e faça commit — o site atualiza sozinho.
+### Painel Admin (`admin.html`)
+
+Acesse `https://SEU-USUARIO.github.io/ai4all/admin.html` para gerenciar os assistentes sem editar código:
+
+- **Assistentes:** criar, editar, duplicar, reordenar e excluir; escolher ícone, modelo, travar modelo, prompt, boas-vindas (com pré-visualização) e sugestões. Erros são apontados antes de publicar.
+- **Testar no chat:** abre o chat em *modo de teste* usando o rascunho, sem afetar os usuários.
+- **Publicar:** grava `assistants.js` no repositório pela API do GitHub. O chat atualiza para todos em 1–2 minutos.
+- **Publicação:** configure o repositório e um **token fine-grained do GitHub** com acesso apenas a este repositório e permissão *Contents: Read and write*. O token fica só no seu navegador.
+
+O rascunho fica salvo no navegador até você publicar. Quem abrir `admin.html` sem o token consegue no máximo ver a tela — não altera nada. Depois que você abre o painel uma vez, aparece também uma aba **Admin** nas Configurações do chat, com o atalho.
+
+Também é possível editar `assistants.js` à mão e fazer commit; o painel passa a usar a versão publicada.
 
 ## Personalização (`config.js`)
 

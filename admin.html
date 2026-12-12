@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin · Assistentes</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23C96442' d='M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin.css">
+  <script src="config.js"></script>
+  <script src="assistants.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+  <script defer src="admin.js"></script>
+</head>
+<body class="admin">
+
+<header class="adm-top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>
+    <span id="appName">Assistente IA</span>
+    <span class="adm-tag">Admin</span>
+  </div>
+  <nav class="adm-tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="assistentes">Assistentes</button>
+    <button type="button" class="tab" data-tab="publicacao">Publicação <span class="dot" id="ghDot"></span></button>
+  </nav>
+  <div class="adm-actions">
+    <span class="status-pill" id="statusPill"></span>
+    <a class="btn ghost" href="index.html">Voltar ao chat</a>
+    <button type="button" class="btn" id="previewBtn" title="Abre o chat usando este rascunho">Testar no chat</button>
+    <button type="button" class="btn primary" id="publishBtn">Publicar</button>
+  </div>
+</header>
+
+<!-- ================= ABA ASSISTENTES ================= -->
+<section class="adm-panel" data-panel="assistentes">
+  <aside class="adm-list">
+    <div class="adm-list-head">
+      <span>Assistentes <em id="countLabel"></em></span>
+      <button type="button" class="btn small primary" id="newBtn">+ Novo</button>
+    </div>
+    <div id="asstList"></div>
+  </aside>
+
+  <main class="adm-editor" id="editor">
+    <div class="adm-empty" id="emptyState">
+      <p>Nenhum assistente ainda.</p>
+      <button type="button" class="btn primary" id="newBtn2">Criar o primeiro assistente</button>
+    </div>
+
+    <form id="form" autocomplete="off" hidden>
+      <div class="ed-head">
+        <div class="ed-title"><span id="edIcon">🤖</span> <span id="edName">Assistente</span></div>
+        <div class="ed-tools">
+          <button type="button" class="icon-btn" id="upBtn" title="Mover para cima">↑</button>
+          <button type="button" class="icon-btn" id="downBtn" title="Mover para baixo">↓</button>
+          <button type="button" class="btn ghost small" id="dupBtn">Duplicar</button>
+          <button type="button" class="btn ghost small danger" id="delBtn">Excluir</button>
+        </div>
+      </div>
+      <div class="ed-errors" id="errors" hidden></div>
+
+      <fieldset>
+        <legend>Identificação</legend>
+        <div class="grid g-icon">
+          <label class="field">
+            <span>Ícone</span>
+            <input type="text" id="fIcon" maxlength="4" placeholder="🤖" class="icon-input">
+          </label>
+          <label class="field">
+            <span>Nome *</span>
+            <input type="text" id="fName" maxlength="40" placeholder="Ex.: Suporte Técnico N1">
+          </label>
+        </div>
+        <div class="emoji-row" id="emojiRow"></div>
+        <label class="field">
+          <span>Descrição <em>(aparece no card da tela inicial)</em></span>
+          <input type="text" id="fDesc" maxlength="90" placeholder="Ex.: Ajuda a diagnosticar problemas comuns de TI">
+        </label>
+        <label class="field">
+          <span>Identificador (id) *</span>
+          <input type="text" id="fId" maxlength="40" placeholder="suporte-n1" spellcheck="false">
+          <small>Só letras minúsculas, números e hífen. Não altere depois de publicado — as conversas dos usuários ficam ligadas a ele.</small>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Modelo</legend>
+        <div class="grid g-2">
+          <label class="field">
+            <span>Modelo *</span>
+            <input type="text" id="fModel" list="modelList" placeholder="claude-sonnet-5-5" spellcheck="false">
+            <datalist id="modelList"></datalist>
+          </label>
+          <label class="field">
+            <span>Máx. tokens por resposta <em>(opcional)</em></span>
+            <input type="number" id="fMaxTokens" min="256" max="64000" step="256" placeholder="Padrão do usuário">
+          </label>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="fLock">
+          <span class="sw"></span>
+          <span>Travar o modelo <small>— o usuário não poderá trocar o modelo neste assistente</small></span>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Instruções (prompt do sistema) *</legend>
+        <label class="field">
+          <textarea id="fPrompt" rows="12" class="mono" placeholder="Você é um ... Seu objetivo é ... Regras: ..."></textarea>
+          <small><span id="promptCount">0</span> caracteres · Somado ao prompt geral do config.js e às instruções pessoais do usuário.</small>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Mensagem de boas-vindas</legend>
+        <div class="grid g-2 g-welcome">
+          <label class="field">
+            <textarea id="fWelcome" rows="9" placeholder="Olá, {nome}! Sou o ... Como posso ajudar?"></textarea>
+            <small>Aceita Markdown (**negrito**, listas). Use <code>{nome}</code> para o primeiro nome do usuário.</small>
+          </label>
+          <div class="preview">
+            <div class="preview-label">Pré-visualização</div>
+            <div class="preview-chat">
+              <div class="msg assistant"><div class="body" id="welcomePreview"></div></div>
+              <div class="starters" id="startersPreview"></div>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sugestões de primeira mensagem</legend>
+        <div id="startersEdit"></div>
+        <button type="button" class="btn small" id="addStarter">+ Adicionar sugestão</button>
+      </fieldset>
+    </form>
+  </main>
+</section>
+
+<!-- ================= ABA PUBLICAÇÃO ================= -->
+<section class="adm-panel single" data-panel="publicacao" hidden>
+  <div class="pub-card">
+    <h2>Publicar no GitHub</h2>
+    <p class="muted">Ao clicar em <strong>Publicar</strong>, o painel grava o arquivo de assistentes no repositório. O GitHub Pages atualiza o chat para todos em 1 a 2 minutos.</p>
+
+    <div class="grid g-2">
+      <label class="field"><span>Dono (usuário/organização)</span><input type="text" id="gOwner" spellcheck="false"></label>
+      <label class="field"><span>Repositório</span><input type="text" id="gRepo" spellcheck="false"></label>
+      <label class="field"><span>Branch</span><input type="text" id="gBranch" spellcheck="false"></label>
+      <label class="field"><span>Arquivo</span><input type="text" id="gPath" spellcheck="false"></label>
+    </div>
+    <label class="field">
+      <span>Token do GitHub (fine-grained)</span>
+      <div class="input-group">
+        <input type="password" id="gToken" placeholder="github_pat_..." spellcheck="false" autocomplete="off">
+        <button type="button" class="btn ghost" id="gToggle">Mostrar</button>
+      </div>
+      <small>Salvo só neste navegador. Quem não tem este token não consegue publicar, mesmo abrindo esta página.</small>
+    </label>
+    <div class="token-actions">
+      <button type="button" class="btn" id="gSave">Salvar e testar acesso</button>
+      <button type="button" class="btn ghost danger" id="gForget">Esquecer token</button>
+    </div>
+    <div class="test-result" id="gResult" hidden></div>
+
+    <details class="help" open>
+      <summary>Como criar o token do GitHub</summary>
+      <ol>
+        <li>Acesse <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com → Settings → Developer settings → Fine-grained tokens</a>.</li>
+        <li><strong>Repository access:</strong> “Only select repositories” → escolha o repositório do chat.</li>
+        <li><strong>Permissions → Repository → Contents:</strong> “Read and write”. Nenhuma outra permissão é necessária.</li>
+        <li>Defina uma validade, gere o token e cole aqui.</li>
+      </ol>
+    </details>
+  </div>
+
+  <div class="pub-card">
+    <h2>Arquivo e rascunho</h2>
+    <p class="muted">As alterações ficam salvas como rascunho neste navegador até você publicar.</p>
+    <div class="token-actions">
+      <button type="button" class="btn" id="downloadBtn">Baixar assistants.js</button>
+      <button type="button" class="btn" id="importBtn">Importar JSON…</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <button type="button" class="btn ghost danger" id="discardBtn">Descartar rascunho</button>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

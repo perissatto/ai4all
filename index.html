@@ -134,6 +134,10 @@
         <svg viewBox="0 0 24 24"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
         <span>Dados</span>
       </button>
+      <button type="button" class="tab" role="tab" data-tab="admin" id="adminTab" hidden>
+        <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg>
+        <span>Admin</span>
+      </button>
     </div>
 
     <p class="dlg-alert" id="settingsAlert" hidden></p>
@@ -201,6 +205,15 @@
         <button type="button" class="btn" id="exportBtn">Exportar conversas</button>
         <button type="button" class="btn ghost danger" id="clearBtn">Apagar todas as conversas</button>
       </div>
+    </section>
+
+    <!-- ABA: ADMIN (visível só em navegadores que já abriram o painel) -->
+    <section class="tab-panel" data-panel="admin" hidden>
+      <p class="muted">Crie e edite os assistentes pré-configurados, teste no chat e publique para todos os usuários.</p>
+      <div class="token-actions">
+        <a class="btn primary" href="admin.html" style="text-decoration:none">Abrir painel de assistentes</a>
+      </div>
+      <p class="muted">Endereço do painel: <code>admin.html</code>. Para publicar é preciso um token do GitHub com acesso de escrita ao repositório — sem ele, a página não altera nada.</p>
     </section>
 
     <div class="dlg-actions">

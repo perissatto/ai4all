@@ -405,6 +405,14 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .help p, .muted { color: var(--muted); font-size: 13.5px; }
 .help a { color: var(--accent); }
 
+/* ---------------- Barra de modo de teste ---------------- */
+.preview-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 60; text-align: center; font-size: 13px;
+  background: #F79009; color: #1F1E1C; padding: 6px 12px; font-weight: 500;
+}
+.preview-bar a { color: inherit; }
+body.has-preview-bar .app { height: calc(100dvh - 31px); margin-top: 31px; }
+
 /* ---------------- Toast ---------------- */
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;

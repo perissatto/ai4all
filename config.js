@@ -62,6 +62,9 @@ window.APP_CONFIG = {
   // Versão da API da Anthropic
   anthropicVersion: "2023-06-01",
 
+  // Repositório onde o painel Admin (admin.html) publica os assistentes
+  github: { owner: "perissatto", repo: "ai4all", branch: "main", path: "assistants.js" },
+
   // Prefixo das chaves no localStorage (mude se hospedar 2 chats no mesmo domínio)
   storagePrefix: "assistente-ia"
 };
