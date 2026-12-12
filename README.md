@@ -9,6 +9,7 @@ Interface de chat no estilo do Claude, 100% estática (HTML + CSS + JS), para di
 - Histórico de conversas na barra lateral (salvo no navegador de cada usuário)
 - Anexos: imagens, PDF e arquivos de texto (botão +, colar ou arrastar e soltar)
 - Parar geração, gerar novamente, copiar resposta
+- Aba **Meu token**: cada usuário informa o próprio token da API, testa a conexão, mostra/oculta e remove (fica só no navegador dele)
 - Instruções personalizadas por usuário, tema claro/escuro automático e layout responsivo (celular)
 - Exportar e apagar conversas
 
@@ -30,8 +31,8 @@ Há dois modos (em `config.js` → `authMode`):
 
 | Modo | Como funciona | Quando usar |
 |---|---|---|
-| `"proxy"` **(recomendado)** | A chave fica como segredo num Cloudflare Worker (`/proxy`). O funcionário só vê o chat. | Distribuir para funcionários |
-| `"user"` | Cada usuário cola um token nas Configurações; fica só no navegador dele. | Testes ou usuários com chave própria |
+| `"proxy"` | A chave fica como segredo num Cloudflare Worker (`/proxy`). O funcionário só vê o chat. | Distribuir para funcionários |
+| `"user"` **(padrão)** | Cada usuário informa o próprio token na aba **Configurações → Meu token**; fica só no navegador dele. Na primeira visita a aba abre sozinha. | Cada funcionário com a própria chave |
 
 > No modo `user`, quem tem o token consegue usá-lo fora do chat. Não distribua a chave da empresa assim.
 

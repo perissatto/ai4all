@@ -330,6 +330,10 @@
     const n = (settings.name || '').trim();
     $('userName').textContent = n || 'Usuário';
     $('avatar').textContent = n ? n.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase() : '?';
+    const ok = CFG.authMode !== 'user' || !!settings.token;
+    $('sbTokenDot').className = 'dot ' + (ok ? 'ok' : 'missing');
+    $('sbTokenText').textContent = CFG.authMode !== 'user' ? 'Configurações' : (ok ? 'Token configurado' : 'Informe seu token');
+    $('tabTokenDot').className = 'dot ' + (ok ? 'ok' : 'missing');
   }
 
   function nearBottom() {
@@ -606,7 +610,7 @@
 
   function ensureAuth() {
     if (CFG.authMode === 'user' && !settings.token) {
-      openSettings('Informe seu token da API Anthropic para começar a conversar.');
+      openSettings('Informe seu token da API Anthropic para começar a conversar.', 'token');
       return false;
     }
     return true;
@@ -651,22 +655,121 @@
     el.sendBtn.disabled = !controller && !el.input.value.trim() && !pending.length;
   }
 
-  // ---------------- Configurações ----------------
-  function openSettings(alertMsg) {
+  // ---------------- Configurações (abas) ----------------
+  function maskToken(t) {
+    return t && t.length > 14 ? `${t.slice(0, 10)}…${t.slice(-4)}` : (t ? '••••' : '');
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('#settings .tab').forEach((t) => {
+      const on = t.dataset.tab === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', String(on));
+    });
+    document.querySelectorAll('#settings .tab-panel').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+  }
+
+  function renderTokenStatus() {
+    const box = $('tokenStatus');
+    const t = settings.token;
+    box.innerHTML = t
+      ? `<span class="dot ok"></span><div>Token configurado <small>${esc(maskToken(t))}</small></div>`
+      : `<span class="dot missing"></span><div>Nenhum token configurado <small>Informe seu token pessoal para usar o chat.</small></div>`;
+  }
+
+  function showTestResult(kind, msg) {
+    const r = $('testResult');
+    r.hidden = !msg;
+    r.className = 'test-result ' + (kind || '');
+    r.textContent = msg || '';
+  }
+
+  async function testConnection() {
+    const token = $('sToken').value.trim();
+    const access = $('sAccess').value.trim();
+    if (CFG.authMode === 'user' && !token) { showTestResult('fail', 'Cole seu token antes de testar.'); return; }
+    if (CFG.authMode === 'user' && !/^sk-ant-/.test(token)) {
+      showTestResult('fail', 'Esse texto não parece um token da Anthropic (deve começar com "sk-ant-").');
+      return;
+    }
+    const btn = $('testToken');
+    btn.disabled = true;
+    showTestResult('wait', 'Testando conexão…');
+    const headers = { 'anthropic-version': CFG.anthropicVersion };
+    if (CFG.authMode === 'user') {
+      headers['x-api-key'] = token;
+      headers['anthropic-dangerous-direct-browser-access'] = 'true';
+    } else if (access) headers['x-access-code'] = access;
+    try {
+      const res = await fetch(apiBase() + '/v1/models?limit=100', { headers });
+      if (res.ok) {
+        const j = await res.json().catch(() => ({}));
+        const n = (j.data || []).length;
+        showTestResult('ok', `✓ Conexão OK${n ? ` — ${n} modelo(s) disponível(is) para você` : ''}. Clique em Salvar.`);
+      } else {
+        showTestResult('fail', await errorMessage(res));
+      }
+    } catch {
+      showTestResult('fail', 'Não foi possível conectar à API. Verifique sua internet ou se a rede da empresa bloqueia api.anthropic.com.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function openSettings(alertMsg, tab) {
     $('sName').value = settings.name || '';
     $('sToken').value = settings.token || '';
+    $('sToken').type = 'password';
+    $('toggleToken').textContent = 'Mostrar';
     $('sAccess').value = settings.accessCode || '';
     $('sInstructions').value = settings.customInstructions || '';
     $('sMaxTokens').value = settings.maxTokens || CFG.maxTokens;
     $('tokenField').hidden = CFG.authMode !== 'user';
     $('accessField').hidden = CFG.authMode !== 'proxy';
+    $('tabTokenLabel').textContent = CFG.authMode === 'proxy' ? 'Acesso' : 'Meu token';
+    renderTokenStatus();
+    showTestResult('', '');
     const al = $('settingsAlert');
     al.hidden = !alertMsg;
     al.textContent = alertMsg || '';
+    switchTab(tab || (CFG.authMode === 'user' && !settings.token ? 'token' : 'geral'));
+    el.settings.returnValue = '';
     if (typeof el.settings.showModal === 'function') el.settings.showModal();
     else el.settings.setAttribute('open', '');
-    setTimeout(() => (CFG.authMode === 'user' && !settings.token ? $('sToken') : $('sName')).focus(), 50);
+    setTimeout(() => {
+      const active = document.querySelector('#settings .tab.active');
+      const target = active && active.dataset.tab === 'token'
+        ? (CFG.authMode === 'user' ? $('sToken') : $('sAccess'))
+        : $('sName');
+      target.focus();
+    }, 50);
   }
+
+  document.querySelectorAll('#settings .tab').forEach((t) => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+  document.querySelectorAll('#settings [data-close]').forEach((b) => b.addEventListener('click', () => el.settings.close('cancel')));
+
+  $('toggleToken').addEventListener('click', () => {
+    const inp = $('sToken');
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    $('toggleToken').textContent = show ? 'Ocultar' : 'Mostrar';
+  });
+  $('sToken').addEventListener('input', () => showTestResult('', ''));
+  $('testToken').addEventListener('click', testConnection);
+
+  $('removeToken').addEventListener('click', () => {
+    if (!settings.token && !$('sToken').value) return;
+    if (!confirm('Remover seu token deste navegador? Você precisará informá-lo de novo para usar o chat.')) return;
+    settings.token = '';
+    store.set('settings', settings);
+    $('sToken').value = '';
+    renderTokenStatus();
+    showTestResult('', '');
+    renderUser();
+    models = (CFG.models || []).map((m) => ({ ...m, featured: true }));
+    setModel(models.some((m) => m.id === selectedModel) ? selectedModel : (models[0] && models[0].id) || '', false);
+    toast('Token removido');
+  });
 
   el.settings.addEventListener('close', () => {
     if (el.settings.returnValue !== 'save') return;
@@ -777,7 +880,7 @@
     setModel(selectedModel, false);
     renderAll();
     loadModels();
-    if (CFG.authMode === 'user' && !settings.token) setTimeout(() => openSettings('Bem-vindo! Informe seu token da API Anthropic para começar.'), 300);
+    if (CFG.authMode === 'user' && !settings.token) setTimeout(() => openSettings('Bem-vindo! Cada usuário usa o próprio token da API. Informe o seu para começar.', 'token'), 300);
     else el.input.focus();
     // atualiza a saudação a cada 10 min
     setInterval(() => { el.greeting.textContent = greetingText(); }, 600000);
